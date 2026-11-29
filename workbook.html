@@ -8022,7 +8022,7 @@ Steam libraries have never been launched. A store that recommends games people w
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=17a2cd18">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=cd8d0298">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8035,13 +8035,13 @@ a handful of idle games left running. On the log scale an error means "off by a 
 MSE is the primary metric (it is what the course models optimize); MAE is reported for robustness.</li>
 <li><strong>Classification.</strong> Classes are 64/36 (played) and 97/3 (active), so we report <strong>AUC</strong> (threshold-free) and <strong>BER</strong>
 (balanced error, threshold chosen on validation only), not accuracy.</li>
-<li><strong>Ranking.</strong> Leave-one-out with sampled negatives (<strong>HR@10, NDCG@10, AUC</strong>), the protocol used by the dataset's
-own SASRec paper, plus a <em>hard</em> protocol whose negatives are owned-but-unplayed games, plus <strong>coverage / novelty</strong>,
+<li><strong>Ranking.</strong> Leave-one-out with sampled negatives (<strong>HR@10, NDCG@10, AUC</strong>), similar to the protocol of the SASRec paper
+(which uses a different Steam crawl and 100 negatives), plus a <em>hard</em> protocol whose negatives are owned-but-unplayed games, plus <strong>coverage / novelty</strong>,
 because accuracy alone rewards recommending only blockbusters.</li>
 </ul>
 <p><strong>How we assess validity</strong></p>
 <ol>
-<li>One fixed-seed split shared by every model; <code>test</code> is touched once, after all tuning on <code>valid</code>.</li>
+<li>One fixed-seed split shared by every model; every tuning decision uses <code>valid</code>, and <code>test</code> is only for reporting.</li>
 <li>Explicit leakage rules (below), verified by automated checks.</li>
 <li>Every model is compared against trivial baselines, and every component is ablated (Section 4).</li>
 <li>Separate <strong>cold-start</strong> evaluation on games never seen in training.</li>
@@ -8351,15 +8351,16 @@ held-out games; cold = 99 never-seen games the user does not own.</li>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=1c8b7145">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d4204344">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h1 id="2.-Data,-preprocessing-and-exploratory-analysis">2. Data, preprocessing and exploratory analysis<a class="anchor-link" href="#2.-Data,-preprocessing-and-exploratory-analysis">¶</a></h1><p><strong>Source.</strong> The <em>Steam</em> datasets from the McAuley lab at UCSD
-(<a href="https://cseweb.ucsd.edu/~jmcauley/datasets.html#steam_data">datasets page</a>), crawled from public Steam community
-profiles of <strong>Australian users</strong> (Kang &amp; McAuley 2018; Wan &amp; McAuley 2018; Pathak et al. 2017).</p>
+(<a href="https://cseweb.ucsd.edu/~jmcauley/datasets.html#steam_data">datasets page</a>). Libraries, reviews and bundles come from public
+Steam profiles of <strong>Australian users</strong>, introduced for bundle recommendation (Pathak et al. 2017) and reused for behavior chains
+(Wan &amp; McAuley 2018). Store metadata (<code>steam_games</code>) is distributed with the separate, review-based Steam crawl of Kang &amp; McAuley (2018).</p>
 <table>
 <thead>
 <tr>
@@ -8389,7 +8390,7 @@ profiles of <strong>Australian users</strong> (Kang &amp; McAuley 2018; Wan &amp
 <p><strong>Preprocessing</strong> (<code>steam/data.py</code>):</p>
 <ol>
 <li>Files are Python literals, not JSON, so they are parsed with <code>ast.literal_eval</code>.</li>
-<li><strong>Empty libraries are dropped</strong> (17,398 of 88,310 users), and <strong>duplicated (user, game) rows are removed</strong> (the raw file repeats some users).</li>
+<li><strong>Empty libraries are dropped</strong> (16,806 of 88,310 user records) and repeated user records collapse, leaving 70,912 users; <strong>duplicated (user, game) rows are removed</strong>.</li>
 <li>Prices like <code>"Free To Play"</code> become 0 with a <code>free</code> flag; release year is extracted by regex; HTML entities in genres/tags are unescaped.</li>
 <li>Review dates without a year are assigned the crawl year; helpful votes are parsed from text.</li>
 <li>User and game IDs are mapped to contiguous integers; games without store metadata (16%) are kept, with missing features.</li>
@@ -9581,13 +9582,13 @@ user × genre affinity, the share of the user's library in the game's genres, pr
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=4d695cd0">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=1761f2c3">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h4 id="3.7-Other-nonlinear-learners:-CatBoost-and-a-neural-network">3.7 Other nonlinear learners: CatBoost and a neural network<a class="anchor-link" href="#3.7-Other-nonlinear-learners:-CatBoost-and-a-neural-network">¶</a></h4><ul>
+<h4 id="3.6-3.7-Other-nonlinear-learners-(CatBoost,-neural-network)-and-the-ensemble">3.6-3.7 Other nonlinear learners (CatBoost, neural network) and the ensemble<a class="anchor-link" href="#3.6-3.7-Other-nonlinear-learners-(CatBoost,-neural-network)-and-the-ensemble">¶</a></h4><ul>
 <li><strong>CatBoost</strong> (ordered boosting on symmetric trees) is a different tree learner from LightGBM (leaf-wise trees): it is
 more resistant to overfitting on target-like features and its errors are only partly correlated with LightGBM's.</li>
 <li><strong>MLP (PyTorch)</strong>, 3 hidden layers (256-128-64, ReLU, dropout), on the same stacked features after log-compression,
@@ -9729,15 +9730,15 @@ out of its <em>training</em> fold.</p>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f14ca6fc">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d276a2fe">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h3 id="3.6-Recommendation-models-(Task-5)">3.6 Recommendation models (Task 5)<a class="anchor-link" href="#3.6-Recommendation-models-(Task-5)">¶</a></h3><ul>
+<h3 id="3.8-Recommendation-models-(Task-5)">3.8 Recommendation models (Task 5)<a class="anchor-link" href="#3.8-Recommendation-models-(Task-5)">¶</a></h3><ul>
 <li><strong>Most-popular / Jaccard item-kNN</strong>: course baselines; Jaccard over sets of players, summed over the user's games.</li>
-<li><strong>BPR-MF</strong> (Rendle 2009): pairwise loss, played &gt; not played.</li>
+<li><strong>BPR-MF</strong> (Rendle 2009): pairwise loss, played &gt; not played (the <code>implicit</code> library; see the sampling note in Section 4.3).</li>
 <li><strong>Implicit ALS</strong> (Hu, Koren &amp; Volinsky 2008): <em>played</em> is a preference with confidence <code>1 + α·c</code>. We compare
 <code>c = 1</code> (<strong>binary</strong>) with <code>c = log(1 + minutes)</code> (<strong>playtime-weighted</strong>), which uses <em>how much</em>, not just <em>whether</em>.</li>
 <li><strong>item2vec</strong>: skip-gram over each user's games sorted by playtime (as in HW4); user = playtime-weighted mean vector.</li>
@@ -9751,6 +9752,7 @@ z-score, and game metadata, and LambdaRank learns how to combine them by directl
 <li><strong>Task 4 → Task 5:</strong> the hard protocol (played vs owned-but-unplayed) <em>is</em> the "will they play it?" question asked per user,
 so we also rank it with the LightGBM played-classifier from Section 3.5.</li>
 </ul>
+<p>Hyperparameters tuned on <code>valid</code>: ALS confidence α, factors and L2; BPR factors, L2 and epochs; hybrid weight.</p>
 <p>Hyperparameters tuned on <code>valid</code>: ALS confidence α, factors and L2; BPR factors, learning rate, L2 and epochs; hybrid weight.</p>
 </div>
 </div>
@@ -10031,7 +10033,7 @@ so we also rank it with the LightGBM played-classifier from Section 3.5.</li>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=6e088a1f">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=a6a8a261">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -10061,7 +10063,7 @@ so we also rank it with the LightGBM played-classifier from Section 3.5.</li>
 </tr>
 <tr>
 <td>Factorization machine</td>
-<td>adds metadata, handles cold start, generalizes MF</td>
+<td>adds metadata, generalizes MF, can score unseen games in principle</td>
 <td>more hyperparameters; sparse-feature engineering</td>
 <td>~2 min per config</td>
 </tr>
@@ -10119,14 +10121,14 @@ so we also rank it with the LightGBM played-classifier from Section 3.5.</li>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=5e7e4f40">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=0704376a">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h1 id="4.-Evaluation">4. Evaluation<a class="anchor-link" href="#4.-Evaluation">¶</a></h1><p>The evaluation code is one shared module, so every model is scored the same way. Ranking ties are broken
-<strong>pessimistically</strong>, so a constant scorer cannot look good. Error bars for the factor models come from 3 random seeds.</p>
+<strong>pessimistically</strong>, so a constant scorer cannot look good. Error bars for the ranking factor models (ALS, BPR) come from 3 random seeds.</p>
 </div>
 </div>
 </div>
@@ -11057,14 +11059,14 @@ users put 2 vs 200 hours into the same game. What the models predict well is <em
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=0d0c6084">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=aa36d007">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <p>Collaborative models collapse on unseen games: the stacked models were trained where game statistics always exist.
-The <strong>metadata-only LightGBM</strong> is the only regression model that clearly beats the user-mean baseline here. Whether a game
+The <strong>metadata-only LightGBM</strong> and the <strong>MLP</strong> are the only regression models that clearly beat the user-mean baseline here. Whether a game
 is in the training data is known at prediction time, so the deployable system <strong>routes never-seen games to the
 metadata-only model</strong> and everything else to the ensemble:</p>
 </div>
@@ -11633,7 +11635,7 @@ metadata-only model</strong> and everything else to the ensemble:</p>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=bad82eed">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=6c069b40">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -11648,9 +11650,62 @@ or popularity (its most-used inputs are the per-user z-scores of Jaccard, ALS an
 The <strong>Task 4 played-classifier</strong> is by far the best ranker here: it was trained on exactly this question and uses
 the user's own play rate, genre affinity and the CF scores.</li>
 <li><em>Cold start:</em> only content-aware models work; mapping content to ALS factors and blending with tf-idf similarity is best.</li>
-<li><em>BPR</em> trails ALS even after tuning learning rate, L2 and epochs (<code>implicit</code>'s BPR samples negatives uniformly, which
-mostly teaches it popularity); with sampled metrics it is the weakest collaborative model.</li>
+<li><em>BPR</em> trails popularity and ALS even after tuning learning rate, L2 and epochs. We traced this to the sampler (next note).</li>
 </ul>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=1673f272">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h4 id="Why-our-BPR-is-weak:-negative-sampling-(a-side-check-outside-the-pipeline)">Why our BPR is weak: negative sampling (a side check outside the pipeline)<a class="anchor-link" href="#Why-our-BPR-is-weak:-negative-sampling-(a-side-check-outside-the-pipeline)">¶</a></h4><p><code>implicit</code>'s BPR draws each negative game from the <strong>list of interactions</strong>, so a game is drawn in proportion to its popularity
+and hits are pushed down. Two symptoms fit this: BPR gives the top 1% of games far fewer slots than the other collaborative
+models (Section 4.5), and it loses to popularity on a protocol whose negatives are uniform. Rendle (2009) samples negatives
+<strong>uniformly</strong>. <code>scripts/bpr_side_check.py</code> trains that version on the same split:</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Standard AUC</th>
+<th>Standard NDCG@10</th>
+<th>Hard AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Most popular (pipeline)</td>
+<td>0.965</td>
+<td>0.654</td>
+<td>0.697</td>
+</tr>
+<tr>
+<td>BPR, <code>implicit</code> (pipeline)</td>
+<td>0.904</td>
+<td>0.553</td>
+<td>0.666</td>
+</tr>
+<tr>
+<td><strong>BPR, uniform negatives (side check)</strong></td>
+<td><strong>0.977</strong></td>
+<td><strong>0.728</strong></td>
+<td><strong>0.744</strong></td>
+</tr>
+<tr>
+<td>ALS binary (pipeline)</td>
+<td>0.939</td>
+<td>0.711</td>
+<td>0.735</td>
+</tr>
+</tbody>
+</table>
+<p>Setting chosen on <code>valid</code> (K=64, λ=0.001). <strong>How far to trust it:</strong> one seed, three settings, 20 epochs with validation still
+improving, and it is <em>not</em> fed into the other results. Every other table, the ablations, the popularity-bias analysis and the
+reranker still use the <code>implicit</code> BPR. Had the uniform version been used, it would be the best single model on standard
+NDCG@10; the reranker was not re-measured against it.</p>
 </div>
 </div>
 </div>
@@ -12392,15 +12447,14 @@ little exposure from accuracy-optimized recommenders.</p>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f57bb5e4">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=a5a2d4e8">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>The largest errors are pairs with huge actual playtime that the model predicted as barely played, or the reverse.
-Typical causes are idle or AFK games left running, free-to-play games, and users with enormous libraries whose behavior
-is idiosyncratic. Predictions shrink toward the middle for the zero-playtime mass, which is the expected behavior of
+<p>The largest errors are pairs with huge actual playtime that the model predicted as barely played.
+Possible causes (not tested) are idle or AFK games left running and users whose behavior is idiosyncratic. Predictions shrink toward the middle for the zero-playtime mass, which is the expected behavior of
 an MSE-optimal model under uncertainty.</p>
 </div>
 </div>
@@ -13186,11 +13240,11 @@ more play would need an experiment (A/B test) or a natural experiment such as a 
 <tr>
 <th>0</th>
 <td>Kang &amp; McAuley 2018 (SASRec, ICDM)</td>
-<td>Steam (this crawl, larger version)</td>
+<td>Steam (a different, review-based crawl)</td>
 <td>Next-item prediction</td>
 <td>Self-attentive sequential model</td>
 <td>HR@10 / NDCG@10, 100 sampled negatives</td>
-<td>Same sampled protocol. We rank by library (no order); SASRec reports most-popular is a weak baseline, but here popul...</td>
+<td>Similar sampled protocol, different data and target (next item). Their popularity: HR@10 0.717, NDCG@10 0.454; SASRe...</td>
 </tr>
 <tr>
 <th>1</th>
@@ -13199,7 +13253,7 @@ more play would need an experiment (A/B test) or a natural experiment such as a 
 <td>Monotonic behavior chains (purchase → play → review)</td>
 <td>Chain-aware BPR variants</td>
 <td>AUC</td>
-<td>Our 'owned vs played' split is one link of their chain; we confirm play signal is separate from ownership</td>
+<td>Same data, filtered. They find ~36% of purchases never played (ours 36.3%); their AUC: popularity 0.955, BPR 0.963, ...</td>
 </tr>
 <tr>
 <th>2</th>
@@ -13208,7 +13262,7 @@ more play would need an experiment (A/B test) or a natural experiment such as a 
 <td>Bundle recommendation</td>
 <td>BPR + bundle generation</td>
 <td>AUC, recall</td>
-<td>We use bundles only for EDA; bundle scoring is a planned extension</td>
+<td>We use bundles only as game features; bundle scoring is a possible extension</td>
 </tr>
 <tr>
 <th>3</th>
@@ -13235,7 +13289,7 @@ more play would need an experiment (A/B test) or a natural experiment such as a 
 <td>Implicit ranking</td>
 <td>Pairwise BPR loss</td>
 <td>AUC</td>
-<td>BPR beats popularity on AUC in their paper; here, even after tuning, BPR trails popularity, ALS and item2vec</td>
+<td>BPR beats popularity on AUC in their paper. Our library BPR trails it (it samples negatives by popularity); a unifor...</td>
 </tr>
 <tr>
 <th>6</th>
@@ -13244,7 +13298,7 @@ more play would need an experiment (A/B test) or a natural experiment such as a 
 <td>Sparse regression</td>
 <td>Factorization machines</td>
 <td>RMSE</td>
-<td>FM adds metadata; helps cold start more than warm accuracy</td>
+<td>FM beats the bias model on warm games but not MF on MSE, and does not help on never-seen games here</td>
 </tr>
 <tr>
 <th>7</th>
@@ -13272,15 +13326,16 @@ more play would need an experiment (A/B test) or a natural experiment such as a 
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=ffc7e1d7">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=05e08b6e">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p><strong>How this dataset has been used.</strong> The Steam crawl was introduced for sequential recommendation (SASRec; Kang &amp; McAuley 2018),
-for modeling chains of implicit signals such as purchase → play → review (Wan &amp; McAuley 2018), and for bundle
-recommendation (Pathak et al. 2017). Most prior work treats <em>ownership or interaction</em> as the positive signal.
+<p><strong>How this dataset has been used.</strong> The Australian Steam data was introduced for bundle recommendation (Pathak et al. 2017) and then
+used to model chains of implicit signals, purchase → play → review → recommend (Wan &amp; McAuley 2018), who also report that about
+36% of purchased games are never played (ours: 36.3%). SASRec (Kang &amp; McAuley 2018) uses a <em>different</em>, larger Steam crawl built
+from reviews, for next-item prediction. Most prior work treats <em>ownership or interaction</em> as the positive signal.
 Our framing makes the gap between owning and playing the object of study.</p>
 <p><strong>How our results compare.</strong></p>
 <ul>
@@ -13291,10 +13346,12 @@ gets played; it does not help predict which unowned game gets picked up.</li>
 <li>Ordering a library by playtime (item2vec, as in HW4) gives the best <em>single-signal recommender</em> on the hard protocol:
 embeddings that encode what a user plays <em>most</em> transfer to what they will play at all. But a supervised model trained
 on the actual question (our Task 4 classifier) beats every recommender there by a wide margin.</li>
+<li>Rendle et al. (2009) find BPR ahead of popularity. Our pipeline BPR is behind it because of its sampler; with uniform
+negatives the side check (Section 4.3) is ahead of it, as in that paper and in Wan &amp; McAuley (2018).</li>
 <li>As in the learning-to-rank literature (Burges 2010) and in Netflix Prize blends, <strong>combining complementary rankers</strong>
 beats any single one: the LambdaRank reranker improves NDCG@10 over the best single model by a statistically clear margin.</li>
 <li>Unlike SASRec's results, where most-popular is a weak baseline, <strong>popularity is very strong</strong> on the standard sampled
-protocol here. Libraries overlap heavily, and sampled metrics are known to favor popular items (Krichene &amp; Rendle 2020).
+protocol here. Libraries overlap heavily, and sampled metrics can disagree with full-catalog ones (Krichene &amp; Rendle 2020).
 Our <strong>hard protocol</strong> removes this advantage and shows where personalization really matters.</li>
 </ul>
 </div>
@@ -13334,8 +13391,8 @@ Our <strong>hard protocol</strong> removes this advantage and shows where person
 <span class="s1">   but drops to </span><span class="si">{</span><span class="n">rk</span><span class="p">[</span><span class="s2">"hard"</span><span class="p">][</span><span class="s2">"Most popular"</span><span class="p">][</span><span class="s2">"AUC"</span><span class="p">]</span><span class="si">:</span><span class="s1">.3f</span><span class="si">}</span><span class="s1"> when asked which *owned* games get played; </span><span class="si">{</span><span class="n">hb</span><span class="si">}</span><span class="s1"> reaches </span><span class="si">{</span><span class="n">rk</span><span class="p">[</span><span class="s2">"hard"</span><span class="p">][</span><span class="n">hb</span><span class="p">][</span><span class="s2">"AUC"</span><span class="p">]</span><span class="si">:</span><span class="s1">.3f</span><span class="si">}</span><span class="s1">.</span>
 <span class="s1">4. **Combine, then specialize.** </span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s1"> reaches standard NDCG@10 </span><span class="si">{</span><span class="n">rk</span><span class="p">[</span><span class="s2">"test"</span><span class="p">][</span><span class="n">ts</span><span class="p">][</span><span class="s2">"NDCG@10"</span><span class="p">]</span><span class="si">:</span><span class="s1">.3f</span><span class="si">}</span><span class="s1"> vs </span><span class="si">{</span><span class="n">rk</span><span class="p">[</span><span class="s2">"test"</span><span class="p">][</span><span class="n">single</span><span class="p">][</span><span class="s2">"NDCG@10"</span><span class="p">]</span><span class="si">:</span><span class="s1">.3f</span><span class="si">}</span>
 <span class="s1">   for the best single model (</span><span class="si">{</span><span class="n">single</span><span class="si">}</span><span class="s1">); for owned games, the Task 4 classifier is the right tool.</span>
-<span class="s1">5. **Regularization scale matters.** Our first MF/FM grids used λ values ~1/4000 of the loss; fixing the scale removed MF's</span>
-<span class="s1">   overfitting and was the largest single gain for the main task.</span>
+<span class="s1">5. **Check the implementation, not just the score.** Our first MF/FM grids used λ values ~1/4000 of the loss, which made MF</span>
+<span class="s1">   overfit; and the library BPR we used samples negatives by popularity, which explains why it trails popularity.</span>
 <span class="s1">'''</span><span class="p">))</span>
 </pre></div>
 </div>
@@ -13359,15 +13416,15 @@ the most valuable component; implicit-feedback affinities (ALS, item2vec) add to
 but drops to 0.697 when asked which <em>owned</em> games get played; Played classifier (Task 4 LightGBM) reaches 0.868.</li>
 <li><strong>Combine, then specialize.</strong> LTR reranker (LightGBM) reaches standard NDCG@10 0.782 vs 0.711
 for the best single model (ALS (binary)); for owned games, the Task 4 classifier is the right tool.</li>
-<li><strong>Regularization scale matters.</strong> Our first MF/FM grids used λ values ~1/4000 of the loss; fixing the scale removed MF's
-overfitting and was the largest single gain for the main task.</li>
+<li><strong>Check the implementation, not just the score.</strong> Our first MF/FM grids used λ values ~1/4000 of the loss, which made MF
+overfit; and the library BPR we used samples negatives by popularity, which explains why it trails popularity.</li>
 </ol>
 </div>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=523e2609">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=83fd275c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -13376,8 +13433,9 @@ overfitting and was the largest single gain for the main task.</li>
 <p><strong>Limitations / next steps:</strong> a single split seed for the regression models (bootstrap intervals cover test-set noise but
 not training randomness; seed error bars exist only for the ranking factor models); the regression is limited to owned pairs;
 there is no temporal split (the crawl is a snapshot, so a sequential model like SASRec would need review timestamps); the
-cold-start FM was not trained with id-dropout; sampled ranking metrics favor popular items (Krichene &amp; Rendle 2020), and we did
-not measure the reranker's catalog coverage; BPR remains weak with uniform negative sampling; per-pair hour predictions
+cold-start FM was not trained with id-dropout; sampled ranking metrics can disagree with full-catalog ones (Krichene &amp; Rendle 2020), and we did
+not measure the reranker's catalog coverage; the pipeline BPR samples negatives by popularity (the uniform version is only a
+side check and is not in the reranker); per-pair hour predictions
 remain wide (see calibration), so the models are best used to <em>rank</em> and to estimate <em>probability of play</em>.</p>
 </div>
 </div>

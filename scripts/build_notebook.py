@@ -89,12 +89,12 @@ md(r"""
   MSE is the primary metric (it is what the course models optimize); MAE is reported for robustness.
 - **Classification.** Classes are 64/36 (played) and 97/3 (active), so we report **AUC** (threshold-free) and **BER**
   (balanced error, threshold chosen on validation only), not accuracy.
-- **Ranking.** Leave-one-out with sampled negatives (**HR@10, NDCG@10, AUC**), the protocol used by the dataset's
-  own SASRec paper, plus a *hard* protocol whose negatives are owned-but-unplayed games, plus **coverage / novelty**,
+- **Ranking.** Leave-one-out with sampled negatives (**HR@10, NDCG@10, AUC**), similar to the protocol of the SASRec paper
+  (which uses a different Steam crawl and 100 negatives), plus a *hard* protocol whose negatives are owned-but-unplayed games, plus **coverage / novelty**,
   because accuracy alone rewards recommending only blockbusters.
 
 **How we assess validity**
-1. One fixed-seed split shared by every model; `test` is touched once, after all tuning on `valid`.
+1. One fixed-seed split shared by every model; every tuning decision uses `valid`, and `test` is only for reporting.
 2. Explicit leakage rules (below), verified by automated checks.
 3. Every model is compared against trivial baselines, and every component is ablated (Section 4).
 4. Separate **cold-start** evaluation on games never seen in training.
@@ -125,8 +125,9 @@ md(r"""
 # 2. Data, preprocessing and exploratory analysis
 
 **Source.** The *Steam* datasets from the McAuley lab at UCSD
-([datasets page](https://cseweb.ucsd.edu/~jmcauley/datasets.html#steam_data)), crawled from public Steam community
-profiles of **Australian users** (Kang & McAuley 2018; Wan & McAuley 2018; Pathak et al. 2017).
+([datasets page](https://cseweb.ucsd.edu/~jmcauley/datasets.html#steam_data)). Libraries, reviews and bundles come from public
+Steam profiles of **Australian users**, introduced for bundle recommendation (Pathak et al. 2017) and reused for behavior chains
+(Wan & McAuley 2018). Store metadata (`steam_games`) is distributed with the separate, review-based Steam crawl of Kang & McAuley (2018).
 
 | File | Content |
 |---|---|
@@ -137,7 +138,7 @@ profiles of **Australian users** (Kang & McAuley 2018; Wan & McAuley 2018; Patha
 
 **Preprocessing** (`steam/data.py`):
 1. Files are Python literals, not JSON, so they are parsed with `ast.literal_eval`.
-2. **Empty libraries are dropped** (17,398 of 88,310 users), and **duplicated (user, game) rows are removed** (the raw file repeats some users).
+2. **Empty libraries are dropped** (16,806 of 88,310 user records) and repeated user records collapse, leaving 70,912 users; **duplicated (user, game) rows are removed**.
 3. Prices like `"Free To Play"` become 0 with a `free` flag; release year is extracted by regex; HTML entities in genres/tags are unescaped.
 4. Review dates without a year are assigned the crawl year; helpful votes are parsed from text.
 5. User and game IDs are mapped to contiguous integers; games without store metadata (16%) are kept, with missing features.
@@ -259,7 +260,7 @@ The cold-start model may only use columns with no game-identity signal (`user_`,
 code(r"""show_code("steam/features.py", "item_extra", "_knn")""")
 code(r"""show_code("steam/regression_stack.py", "_es_split", "crossfit_lgb", "run")""")
 md(r"""
-#### 3.7 Other nonlinear learners: CatBoost and a neural network
+#### 3.6-3.7 Other nonlinear learners (CatBoost, neural network) and the ensemble
 - **CatBoost** (ordered boosting on symmetric trees) is a different tree learner from LightGBM (leaf-wise trees): it is
   more resistant to overfitting on target-like features and its errors are only partly correlated with LightGBM's.
 - **MLP (PyTorch)**, 3 hidden layers (256-128-64, ReLU, dropout), on the same stacked features after log-compression,
@@ -276,9 +277,9 @@ out of its *training* fold.
 code(r"""show_code("steam/regression_stack.py", "crossfit_catboost")""")
 code(r"""show_code("steam/regression_nn.py", "MLP", "fit_mlp")""")
 md(r"""
-### 3.6 Recommendation models (Task 5)
+### 3.8 Recommendation models (Task 5)
 - **Most-popular / Jaccard item-kNN**: course baselines; Jaccard over sets of players, summed over the user's games.
-- **BPR-MF** (Rendle 2009): pairwise loss, played > not played.
+- **BPR-MF** (Rendle 2009): pairwise loss, played > not played (the `implicit` library; see the sampling note in Section 4.3).
 - **Implicit ALS** (Hu, Koren & Volinsky 2008): *played* is a preference with confidence `1 + α·c`. We compare
   `c = 1` (**binary**) with `c = log(1 + minutes)` (**playtime-weighted**), which uses *how much*, not just *whether*.
 - **item2vec**: skip-gram over each user's games sorted by playtime (as in HW4); user = playtime-weighted mean vector.
@@ -291,6 +292,8 @@ md(r"""
   `valid` protocol and evaluated on `test`/`hard`, which hold different held-out games; the base models only saw `train`.
 - **Task 4 → Task 5:** the hard protocol (played vs owned-but-unplayed) *is* the "will they play it?" question asked per user,
   so we also rank it with the LightGBM played-classifier from Section 3.5.
+
+Hyperparameters tuned on `valid`: ALS confidence α, factors and L2; BPR factors, L2 and epochs; hybrid weight.
 
 Hyperparameters tuned on `valid`: ALS confidence α, factors and L2; BPR factors, learning rate, L2 and epochs; hybrid weight.
 """)
@@ -306,7 +309,7 @@ md(r"""
 |---|---|---|---|
 | Bias model | interpretable, closed form, strong baseline | no personalization beyond offsets | seconds |
 | Latent factors | personal taste; embeddings reusable for ranking | cannot score unseen games; needs tuning | ~1 min per config |
-| Factorization machine | adds metadata, handles cold start, generalizes MF | more hyperparameters; sparse-feature engineering | ~2 min per config |
+| Factorization machine | adds metadata, generalizes MF, can score unseen games in principle | more hyperparameters; sparse-feature engineering | ~2 min per config |
 | LightGBM stack | strongest tabular learner, feature importance | needs careful out-of-fold protocol to avoid leakage | ~1 min |
 | Hurdle | matches the zero-inflated target; reuses the Task 4 classifier | two models to maintain | ~2 min |
 | CatBoost | robust to overfitting, different inductive bias from LightGBM | slower to train | ~5 min |
@@ -322,7 +325,7 @@ md(r"""
 # 4. Evaluation
 
 The evaluation code is one shared module, so every model is scored the same way. Ranking ties are broken
-**pessimistically**, so a constant scorer cannot look good. Error bars for the factor models come from 3 random seeds.
+**pessimistically**, so a constant scorer cannot look good. Error bars for the ranking factor models (ALS, BPR) come from 3 random seeds.
 """)
 code(r"""show_code("steam/metrics.py", "ranking_report", "ber", "beyond_accuracy")""")
 md(r"""## 4.1 Main task: hours played (regression)""")
@@ -383,7 +386,7 @@ display(report.style_table(cold, best_low=["MSE", "MAE"]))
 """)
 md(r"""
 Collaborative models collapse on unseen games: the stacked models were trained where game statistics always exist.
-The **metadata-only LightGBM** is the only regression model that clearly beats the user-mean baseline here. Whether a game
+The **metadata-only LightGBM** and the **MLP** are the only regression models that clearly beat the user-mean baseline here. Whether a game
 is in the training data is known at prediction time, so the deployable system **routes never-seen games to the
 metadata-only model** and everything else to the ensemble:
 """)
@@ -417,8 +420,26 @@ md(r"""
   The **Task 4 played-classifier** is by far the best ranker here: it was trained on exactly this question and uses
   the user's own play rate, genre affinity and the CF scores.
 - *Cold start:* only content-aware models work; mapping content to ALS factors and blending with tf-idf similarity is best.
-- *BPR* trails ALS even after tuning learning rate, L2 and epochs (`implicit`'s BPR samples negatives uniformly, which
-  mostly teaches it popularity); with sampled metrics it is the weakest collaborative model.
+- *BPR* trails popularity and ALS even after tuning learning rate, L2 and epochs. We traced this to the sampler (next note).
+""")
+md(r"""
+#### Why our BPR is weak: negative sampling (a side check outside the pipeline)
+`implicit`'s BPR draws each negative game from the **list of interactions**, so a game is drawn in proportion to its popularity
+and hits are pushed down. Two symptoms fit this: BPR gives the top 1% of games far fewer slots than the other collaborative
+models (Section 4.5), and it loses to popularity on a protocol whose negatives are uniform. Rendle (2009) samples negatives
+**uniformly**. `scripts/bpr_side_check.py` trains that version on the same split:
+
+| Model | Standard AUC | Standard NDCG@10 | Hard AUC |
+|---|---|---|---|
+| Most popular (pipeline) | 0.965 | 0.654 | 0.697 |
+| BPR, `implicit` (pipeline) | 0.904 | 0.553 | 0.666 |
+| **BPR, uniform negatives (side check)** | **0.977** | **0.728** | **0.744** |
+| ALS binary (pipeline) | 0.939 | 0.711 | 0.735 |
+
+Setting chosen on `valid` (K=64, λ=0.001). **How far to trust it:** one seed, three settings, 20 epochs with validation still
+improving, and it is *not* fed into the other results. Every other table, the ablations, the popularity-bias analysis and the
+reranker still use the `implicit` BPR. Had the uniform version been used, it would be the best single model on standard
+NDCG@10; the reranker was not re-measured against it.
 """)
 code(r"""report.fig_ranking(); plt.show()""")
 code(r"""
@@ -452,9 +473,8 @@ little exposure from accuracy-optimized recommenders.
 md(r"""## 4.6 Error analysis""")
 code(r"""fig, worst = report.fig_errors(); plt.show(); worst""")
 md(r"""
-The largest errors are pairs with huge actual playtime that the model predicted as barely played, or the reverse.
-Typical causes are idle or AFK games left running, free-to-play games, and users with enormous libraries whose behavior
-is idiosyncratic. Predictions shrink toward the middle for the zero-playtime mass, which is the expected behavior of
+The largest errors are pairs with huge actual playtime that the model predicted as barely played.
+Possible causes (not tested) are idle or AFK games left running and users whose behavior is idiosyncratic. Predictions shrink toward the middle for the zero-playtime mass, which is the expected behavior of
 an MSE-optimal model under uncertainty.
 """)
 md(r"""## 4.7 A concrete example""")
@@ -509,9 +529,10 @@ md(r"""
 """)
 code(r"""report.table_related_work()""")
 md(r"""
-**How this dataset has been used.** The Steam crawl was introduced for sequential recommendation (SASRec; Kang & McAuley 2018),
-for modeling chains of implicit signals such as purchase → play → review (Wan & McAuley 2018), and for bundle
-recommendation (Pathak et al. 2017). Most prior work treats *ownership or interaction* as the positive signal.
+**How this dataset has been used.** The Australian Steam data was introduced for bundle recommendation (Pathak et al. 2017) and then
+used to model chains of implicit signals, purchase → play → review → recommend (Wan & McAuley 2018), who also report that about
+36% of purchased games are never played (ours: 36.3%). SASRec (Kang & McAuley 2018) uses a *different*, larger Steam crawl built
+from reviews, for next-item prediction. Most prior work treats *ownership or interaction* as the positive signal.
 Our framing makes the gap between owning and playing the object of study.
 
 **How our results compare.**
@@ -522,10 +543,12 @@ Our framing makes the gap between owning and playing the object of study.
 - Ordering a library by playtime (item2vec, as in HW4) gives the best *single-signal recommender* on the hard protocol:
   embeddings that encode what a user plays *most* transfer to what they will play at all. But a supervised model trained
   on the actual question (our Task 4 classifier) beats every recommender there by a wide margin.
+- Rendle et al. (2009) find BPR ahead of popularity. Our pipeline BPR is behind it because of its sampler; with uniform
+  negatives the side check (Section 4.3) is ahead of it, as in that paper and in Wan & McAuley (2018).
 - As in the learning-to-rank literature (Burges 2010) and in Netflix Prize blends, **combining complementary rankers**
   beats any single one: the LambdaRank reranker improves NDCG@10 over the best single model by a statistically clear margin.
 - Unlike SASRec's results, where most-popular is a weak baseline, **popularity is very strong** on the standard sampled
-  protocol here. Libraries overlap heavily, and sampled metrics are known to favor popular items (Krichene & Rendle 2020).
+  protocol here. Libraries overlap heavily, and sampled metrics can disagree with full-catalog ones (Krichene & Rendle 2020).
   Our **hard protocol** removes this advantage and shows where personalization really matters.
 """)
 
@@ -549,16 +572,17 @@ display(Markdown(f'''
    but drops to {rk["hard"]["Most popular"]["AUC"]:.3f} when asked which *owned* games get played; {hb} reaches {rk["hard"][hb]["AUC"]:.3f}.
 4. **Combine, then specialize.** {ts} reaches standard NDCG@10 {rk["test"][ts]["NDCG@10"]:.3f} vs {rk["test"][single]["NDCG@10"]:.3f}
    for the best single model ({single}); for owned games, the Task 4 classifier is the right tool.
-5. **Regularization scale matters.** Our first MF/FM grids used λ values ~1/4000 of the loss; fixing the scale removed MF's
-   overfitting and was the largest single gain for the main task.
+5. **Check the implementation, not just the score.** Our first MF/FM grids used λ values ~1/4000 of the loss, which made MF
+   overfit; and the library BPR we used samples negatives by popularity, which explains why it trails popularity.
 '''))
 """)
 md(r"""
 **Limitations / next steps:** a single split seed for the regression models (bootstrap intervals cover test-set noise but
 not training randomness; seed error bars exist only for the ranking factor models); the regression is limited to owned pairs;
 there is no temporal split (the crawl is a snapshot, so a sequential model like SASRec would need review timestamps); the
-cold-start FM was not trained with id-dropout; sampled ranking metrics favor popular items (Krichene & Rendle 2020), and we did
-not measure the reranker's catalog coverage; BPR remains weak with uniform negative sampling; per-pair hour predictions
+cold-start FM was not trained with id-dropout; sampled ranking metrics can disagree with full-catalog ones (Krichene & Rendle 2020), and we did
+not measure the reranker's catalog coverage; the pipeline BPR samples negatives by popularity (the uniform version is only a
+side check and is not in the reranker); per-pair hour predictions
 remain wide (see calibration), so the models are best used to *rank* and to estimate *probability of play*.
 """)
 

@@ -15,6 +15,7 @@ bash scripts/download_data.sh             # the 4 raw files into data/ (~84 MB; 
 uv run python scripts/run_all.py          # run any pipeline stage whose outputs are missing (~90 min from scratch on a laptop)
 uv run python scripts/build_notebook.py   # build + execute notebooks/workbook.ipynb, export workbook.html (~10 min)
 uv run python scripts/tune_lgb.py         # optional: rerun the LightGBM regularization search (valid folds only)
+uv run python scripts/bpr_side_check.py   # optional: BPR with uniform negatives (side check, not part of the pipeline)
 ```
 
 Raw data lives in `data/` (gitignored; 4 `.json.gz` files from the [McAuley lab page](https://cseweb.ucsd.edu/~jmcauley/datasets.html#steam_data)).
@@ -85,6 +86,13 @@ every claimed gain has a bootstrap CI / p-value. Results are predictive associat
 - **Validity**: calibration plot + within-user rank correlation (F26).
 - Results: ensemble test MSE 3.914 → ~3.85; cold-start (routed metadata model) 8.63 → ~7.4; played AUC → ~0.90.
 - If you change `features.py`, bump `EXTRA_VERSION` (feature cache) and rerun from `regression_nn`.
+
+## Known issue: BPR sampling
+
+`implicit`'s BPR draws negatives from the interaction list (popularity-weighted), which is why BPR trails popularity above.
+A uniform-negative side check (`scripts/bpr_side_check.py`; one seed, 20 epochs) reached standard AUC 0.977 / NDCG@10 0.728 and
+hard AUC 0.744. It is **not** in the pipeline: tables, ablations and the reranker use the original BPR. Replacing it means a new
+ranking and reranker run on current `artifacts/`.
 
 ## Remaining ideas
 
